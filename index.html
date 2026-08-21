@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>다기능 학급 랜덤 뽑기 & 조 구성기 🎯</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #111827 100%);
+            min-height: 100vh;
+        }
+
+        .chalk-font {
+            font-family: 'Gaegu', cursive, sans-serif;
+        }
+
+        /* Glassmorphism Panel UI */
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Mode Tab Active State */
+        .tab-btn.active {
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.3);
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        }
+
+        /* Neon Glow Button */
+        .glow-btn {
+            box-shadow: 0 0 20px rgba(129, 140, 248, 0.4);
+            transition: all 0.25s ease;
+        }
+        .glow-btn:hover {
+            box-shadow: 0 0 35px rgba(129, 140, 248, 0.7);
+            transform: translateY(-2px);
+        }
+        .glow-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Bomb Fuse Pulse Animation */
+        @keyframes bombPulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+            100% { transform: scale(1); }
+        }
+        .animate-bomb {
+            animation: bombPulse 0.6s infinite ease-in-out;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.4);
+        }
+    </style>
+</head>
+<body class="text-white antialiased min-h-screen flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+
+    <!-- Top Header -->
+    <header class="w-full px-4 sm:px-8 py-4 glass-panel sticky top-0 z-30 flex flex-wrap justify-between items-center gap-3 shadow-xl">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-2xl flex items-center justify-center text-xl shadow-md border border-white/20">
+                🎯
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-indigo-200 via-purple-200 to-pink-200 tracking-tight">
+                    스마트 학급 다기능 뽑기
+                </h1>
+                <p class="text-xs text-indigo-200/60 hidden sm:block">발표자 추첨 • 조 구성 • 짝꿍 생성 • 룰렛 • 시한폭탄</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Roster Count Badge -->
+            <div class="hidden md:flex items-center gap-2 text-xs bg-slate-900/80 px-3.5 py-2 rounded-xl border border-slate-700/80">
+                <span class="text-slate-400">참여 대상: <strong id="statActive" class="text-emerald-400 font-bold">0</strong>명</span>
+                <span class="text-slate-600">/</span>
+                <span class="text-slate-400">전체: <strong id="statTotal" class="text-indigo-300 font-bold">0</strong>명</span>
+            </div>
+
+            <!-- Sound Toggle Button -->
+            <button id="soundToggleBtn" onclick="toggleAudio()" class="p-2.5 glass-card rounded-xl hover:bg-white/10 transition text-sm flex items-center gap-1.5 border border-white/10" title="효과음 On/Off">
+                <span id="soundIcon">🔊</span>
+            </button>
+
+            <!-- Roster Manager Modal Trigger -->
+            <button onclick="openRosterModal()" class="px-3.5 py-2 bg-indigo-600/80 hover:bg-indigo-500 rounded-xl text-xs sm:text-sm font-bold transition border border-indigo-400/30 flex items-center gap-1.5 shadow-md">
+                <span>📋</span>
+                <span>학생 명단 관리</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Shell -->
+    <main class="container mx-auto px-4 py-6 flex-grow flex flex-col items-center max-w-5xl">
+
+        <!-- Mode Tabs Navigation -->
+        <nav class="w-full grid grid-cols-2 sm:grid-cols-5 gap-2 mb-6 p-1.5 glass-panel rounded-2xl border border-white/10 shadow-lg">
+            <button onclick="switchMode('mode-single')" id="tab-single" class="tab-btn active px-3 py-3 rounded-xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+                <span>🎯</span> <span>발표자 뽑기</span>
+            </button>
+            <button onclick="switchMode('mode-group')" id="tab-group" class="tab-btn px-3 py-3 rounded-xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+                <span>👥</span> <span>모둠/조 짜기</span>
+            </button>
+            <button onclick="switchMode('mode-pair')" id="tab-pair" class="tab-btn px-3 py-3 rounded-xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+                <span>👫</span> <span>짝꿍 뽑기</span>
+            </button>
+            <button onclick="switchMode('mode-wheel')" id="tab-wheel" class="tab-btn px-3 py-3 rounded-xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+                <span>🎡</span> <span>행운의 룰렛</span>
+            </button>
+            <button onclick="switchMode('mode-bomb')" id="tab-bomb" class="tab-btn col-span-2 sm:col-span-1 px-3 py-3 rounded-xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1.5 text-slate-300 hover:text-white">
+                <span>💣</span> <span>시한폭탄 뽑기</span>
+            </button>
+        </nav>
+
+        <!-- MODE 1: Standard Single/Multi Picker -->
+        <section id="mode-single" class="mode-section w-full glass-panel rounded-3xl p-6 sm:p-10 shadow-2xl border border-white/10 flex flex-col items-center">
+            
+            <!-- Controls Bar -->
+            <div class="w-full flex flex-wrap items-center justify-between gap-4 mb-6 p-4 bg-slate-900/60 rounded-2xl border border-white/5">
+                <div class="flex items-center gap-3">
+                    <label class="text-xs sm:text-sm font-bold text-indigo-200">뽑을 인원수:</label>
+                    <select id="singlePickCount" class="bg-slate-800 text-indigo-200 font-bold border border-slate-700 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 cursor-pointer">
+                        <option value="1">1 명 (단일 추첨)</option>
+                        <option value="2">2 명</option>
+                        <option value="3">3 명</option>
+                        <option value="4">4 명</option>
+                        <option value="5">5 명</option>
+                    </select>
+                </div>
+
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="singleExcludePicked" checked class="w-4 h-4 rounded text-indigo-600 border-slate-700 bg-slate-800">
+                    <span class="text-xs sm:text-sm font-semibold text-slate-300">이미 뽑힌 학생 제외</span>
+                </label>
+
+                <button onclick="resetPickedHistory()" class="text-xs text-indigo-300 hover:text-white underline underline-offset-4 transition">
+                    뽑기 기록 초기화
+                </button>
+            </div>
+
+            <!-- Big Screen Display -->
+            <div class="w-full bg-slate-950/80 rounded-2xl border-2 border-indigo-500/40 p-8 sm:p-12 mb-8 text-center shadow-inner min-h-[240px] flex flex-col justify-center items-center relative overflow-hidden">
+                <div id="singleIdleView" class="flex flex-col items-center gap-2">
+                    <span class="text-5xl sm:text-6xl mb-1 animate-bounce">🎲</span>
+                    <span class="text-xl sm:text-2xl font-black text-slate-200">버튼을 눌러 발표자를 선발하세요!</span>
+                    <p class="text-xs text-slate-500">실시간 스핀음과 함께 무작위로 추첨됩니다.</p>
+                </div>
+
+                <div id="singleTickerView" class="hidden w-full">
+                    <div id="singleTickerText" class="text-5xl sm:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-purple-300 to-indigo-200 tracking-wider">
+                        준비...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Button -->
+            <button onclick="runSinglePick()" id="singleDrawBtn" class="glow-btn w-full sm:w-3/4 py-5 bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 hover:from-indigo-600 hover:to-pink-600 text-white font-black text-2xl sm:text-3xl rounded-2xl transition flex items-center justify-center gap-3">
+                <span>🚀</span>
+                <span>발표자 뽑기!</span>
+            </button>
+            
+            <!-- Picked History List -->
+            <div class="w-full mt-8 pt-6 border-t border-white/10">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-xs sm:text-sm font-bold text-indigo-200 flex items-center gap-1.5">
+                        <span>🏆</span> 뽑힌 발표자 누적 기록 (<span id="pickedCountText">0</span>명)
+                    </h3>
+                </div>
+                <div id="singleHistoryContainer" class="flex flex-wrap gap-2 min-h-[44px] p-2 bg-slate-950/40 rounded-xl border border-white/5">
+                    <span class="text-xs text-slate-500 m-auto">아직 당첨 기록이 없습니다.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODE 2: Group Generator -->
+        <section id="mode-group" class="mode-section hidden w-full glass-panel rounded-3xl p-6 sm:p-10 shadow-2xl border border-white/10 flex flex-col items-center">
+            
+            <div class="w-full flex flex-wrap items-center justify-between gap-4 mb-6 p-4 bg-slate-900/60 rounded-2xl border border-white/5">
+                <div class="flex items-center gap-3">
+                    <label class="text-xs sm:text-sm font-bold text-indigo-200">생성할 모둠 수:</label>
+                    <select id="groupCountSelect" class="bg-slate-800 text-indigo-200 font-bold border border-slate-700 rounded-xl px-3 py-1.5 text-sm focus:outline-none focus:border-indigo-500 cursor-pointer">
+                        <option value="2">2 개 조</option>
+                        <option value="3">3 개 조</option>
+                        <option value="4" selected>4 개 조</option>
+                        <option value="5">5 개 조</option>
+                        <option value="6">6 개 조</option>
+                        <option value="7">7 개 조</option>
+                        <option value="8">8 개 조</option>
+                    </select>
+                </div>
+
+                <div class="text-xs text-slate-400">
+                    * 참여 대상을 모둠 수에 맞게 균등하게 무작위 배분합니다.
+                </div>
+            </div>
+
+            <button onclick="generateGroups()" id="groupDrawBtn" class="glow-btn w-full sm:w-2/3 py-4 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-black text-xl sm:text-2xl rounded-2xl transition mb-8 flex items-center justify-center gap-2">
+                <span>🔀</span>
+                <span>모둠/조 자동 생성하기!</span>
+            </button>
+
+            <!-- Group Grid Result Container -->
+            <div id="groupResultsGrid" class="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="col-span-full text-center py-12 text-slate-500 text-sm">
+                    '모둠/조 자동 생성하기' 버튼을 누르면 학급 인원이 조별로 나뉩니다.
+                </div>
+            </div>
+        </section>
+
+        <!-- MODE 3: Pair Matcher -->
+        <section id="mode-pair" class="mode-section hidden w-full glass-panel rounded-3xl p-6 sm:p-10 shadow-2xl border border-white/10 flex flex-col items-center">
+            
+            <div class="text-center mb-6">
+                <h2 class="text-xl sm:text-2xl font-bold text-indigo-200 mb-1">👫 2인 짝꿍 자동 매칭</h2>
+                <p class="text-xs text-slate-400">전체 인원을 무작위로 2명씩 짝지어 줍니다. (홀수인 경우 1개 조는 3명)</p>
+            </div>
+
+            <button onclick="generatePairs()" id="pairDrawBtn" class="glow-btn w-full sm:w-2/3 py-4 bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white font-black text-xl sm:text-2xl rounded-2xl transition mb-8 flex items-center justify-center gap-2">
+                <span>💖</span>
+                <span>짝꿍 매칭 시작!</span>
+            </button>
+
+            <!-- Pair Grid Container -->
+            <div id="pairResultsGrid" class="w-full grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                <div class="col-span-full text-center py-12 text-slate-500 text-sm">
+                    짝꿍 매칭 버튼을 눌러 오늘 함께 활동할 짝을 정해보세요!
+                </div>
+            </div>
+        </section>
+
+        <!-- MODE 4: Roulette Wheel -->
+        <section id="mode-wheel" class="mode-section hidden w-full glass-panel rounded-3xl p-6 sm:p-8 shadow-2xl border border-white/10 flex flex-col items-center">
+            
+            <div class="text-center mb-4">
+                <h2 class="text-xl sm:text-2xl font-bold text-indigo-200">🎡 행운의 돌려돌려 룰렛</h2>
+                <p class="text-xs text-slate-400">룰렛 판을 돌려 회전하는 박감 넘치는 추첨을 경험하세요!</p>
+            </div>
+
+            <div class="relative flex items-center justify-center my-4">
+                <!-- Pointer Arrow -->
+                <div class="absolute -top-4 z-20 w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[28px] border-t-amber-400 filter drop-shadow-md"></div>
+                
+                <!-- Wheel Canvas -->
+                <canvas id="wheelCanvas" width="400" height="400" class="w-[300px] h-[300px] sm:w-[380px] sm:h-[380px] rounded-full shadow-2xl border-4 border-slate-800 bg-slate-900"></canvas>
+            </div>
+
+            <button onclick="spinWheel()" id="wheelSpinBtn" class="glow-btn w-full sm:w-1/2 py-4 mt-2 bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 hover:from-amber-600 hover:to-red-600 text-white font-black text-xl sm:text-2xl rounded-2xl transition flex items-center justify-center gap-2">
+                <span>🌀</span>
+                <span>룰렛 돌리기!</span>
+            </button>
+        </section>
+
+        <!-- MODE 5: Time Bomb Roulette -->
+        <section id="mode-bomb" class="mode-section hidden w-full glass-panel rounded-3xl p-6 sm:p-10 shadow-2xl border border-white/10 flex flex-col items-center">
+            
+            <div class="text-center mb-4">
+                <h2 class="text-xl sm:text-2xl font-bold text-indigo-200">💣 스릴만점 시한폭탄 뽑기</h2>
+                <p class="text-xs text-slate-400">언제 터질지 모르는 폭탄! 소리가 점점 빨라지며 당첨자가 결정됩니다.</p>
+            </div>
+
+            <div class="my-6 flex flex-col items-center justify-center relative min-h-[220px]">
+                <!-- Animated Bomb Graphic -->
+                <div id="bombGraphic" class="text-8xl sm:text-9xl mb-4 transition-transform duration-200 select-none">
+                    💣
+                </div>
+
+                <!-- Ticker Name Display -->
+                <div id="bombNameDisplay" class="chalk-font text-4xl sm:text-6xl font-black text-amber-300 min-h-[70px] flex items-center justify-center text-center">
+                    ???
+                </div>
+            </div>
+
+            <button onclick="startBombPicker()" id="bombStartBtn" class="glow-btn w-full sm:w-2/3 py-5 bg-gradient-to-r from-red-600 via-rose-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-black text-2xl sm:text-3xl rounded-2xl transition flex items-center justify-center gap-2">
+                <span>🔥</span>
+                <span>폭탄에 불 붙이기!</span>
+            </button>
+        </section>
+
+    </main>
+
+    <!-- Winner Winner Announcement Modal Overlay -->
+    <div id="winnerModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="glass-panel rounded-3xl p-8 max-w-md w-full text-center border-2 border-indigo-400/50 shadow-2xl transform scale-90 transition-transform duration-300 relative overflow-hidden">
+            <div class="text-xs font-bold uppercase tracking-widest text-indigo-300 mb-2">🎉 축하합니다! 🎉</div>
+            <h3 id="winnerTitle" class="text-2xl font-black text-white mb-6">오늘의 발표자</h3>
+
+            <div id="winnerListContainer" class="flex flex-col gap-3 my-4 max-h-[260px] overflow-y-auto px-2">
+                <!-- Winner items dynamically inserted -->
+            </div>
+
+            <button onclick="closeWinnerModal()" class="w-full py-3.5 mt-6 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-lg transition text-base">
+                확인
+            </button>
+        </div>
+    </div>
+
+    <!-- Student Roster Management Modal -->
+    <div id="rosterModal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="glass-panel rounded-3xl p-6 sm:p-8 max-w-2xl w-full border border-white/20 shadow-2xl max-h-[90vh] flex flex-col">
+            
+            <div class="flex justify-between items-center pb-4 border-b border-white/10 mb-4">
+                <h3 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                    <span>📋</span> 학급 학생 명단 관리
+                </h3>
+                <button onclick="closeRosterModal()" class="text-slate-400 hover:text-white text-xl p-1">✕</button>
+            </div>
+
+            <!-- Quick Number Generator -->
+            <div class="bg-slate-900/80 p-3.5 rounded-xl mb-4 border border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+                <span class="text-xs text-slate-300 font-semibold">⚡ 빠르게 번호 생성:</span>
+                <div class="flex items-center gap-2">
+                    <input type="number" id="quickNumCount" min="1" max="60" value="25" class="w-16 bg-slate-800 text-white border border-slate-600 rounded-lg px-2.5 py-1 text-xs text-center focus:outline-none focus:border-indigo-400">
+                    <span class="text-xs text-slate-400">번까지</span>
+                    <button onclick="generateFastNumbers()" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 rounded-lg text-xs font-bold transition">
+                        생성
+                    </button>
+                </div>
+            </div>
+
+            <!-- Roster Textarea -->
+            <div class="mb-4 flex-grow flex flex-col">
+                <label class="block text-xs text-slate-300 mb-1.5 font-semibold">
+                    학생 이름 입력 (줄바꿈 또는 쉼표 구분):
+                </label>
+                <textarea id="rosterTextArea" class="w-full h-36 bg-slate-950/90 text-indigo-100 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500 font-mono resize-none" placeholder="1번&#10;2번&#10;3번..."></textarea>
+            </div>
+
+            <!-- Interactive Absence Toggle List -->
+            <div class="mb-4">
+                <div class="flex justify-between items-center mb-1.5">
+                    <span class="text-xs font-semibold text-slate-300">결석자 및 제외 설정 (클릭 시 제외)</span>
+                </div>
+                <div id="rosterInteractiveChips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-slate-950/50 rounded-xl border border-white/5">
+                    <!-- Interactive chips rendered here -->
+                </div>
+            </div>
+
+            <!-- Modal Actions -->
+            <div class="flex justify-end gap-3 pt-3 border-t border-white/10">
+                <button onclick="closeRosterModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs sm:text-sm font-semibold transition">
+                    취소
+                </button>
+                <button onclick="saveRosterFromText()" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 rounded-xl text-xs sm:text-sm font-bold transition shadow-lg">
+                    저장 및 적용
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-indigo-600 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-2xl z-50 transition-all duration-300 transform translate-y-10 opacity-0 pointer-events-none flex items-center gap-2">
+        <span id="toastIcon">🔔</span>
+        <span id="toastMsg">메시지</span>
+    </div>
+
+    <script>
+        // =========================================
+        // Application State Management
+        // =========================================
+        let students = []; // Array of { id, name, isExcluded, isPicked }
+        let soundEnabled = true;
+        let audioCtx = null;
+        let isRunningMode = false;
+
+        // Default list (1 to 25)
+        const DEFAULT_ROSTER = Array.from({ length: 25 }, (_, i) => `${i + 1}번`);
+
+        // Mode Management
+        function switchMode(modeId) {
+            if (isRunningMode) return;
+
+            document.querySelectorAll('.mode-section').forEach(sec => sec.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById(modeId).classList.remove('hidden');
+            const targetTab = document.getElementById(`tab-${modeId.replace('mode-', '')}`);
+            if (targetTab) targetTab.classList.add('active');
+
+            if (modeId === 'mode-wheel') {
+                drawWheel();
+            }
+        }
+
+        // Web Audio Synthesizer
+        function getAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            return audioCtx;
+        }
+
+        function playTickSound(freq = 300) {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq + Math.random() * 50, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(80, ctx.currentTime + 0.04);
+
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.04);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.04);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function playFanfareSound() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.09);
+
+                    gain.gain.setValueAtTime(0, ctx.currentTime + idx * 0.09);
+                    gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + idx * 0.09 + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.09 + 0.45);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+
+                    osc.start(ctx.currentTime + idx * 0.09);
+                    osc.stop(ctx.currentTime + idx * 0.09 + 0.45);
+                });
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function playExplosionSound() {
+            if (!soundEnabled) return;
+            try {
+                const ctx = getAudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(120, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, ctx.currentTime + 0.5);
+
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                osc.start();
+                osc.stop(ctx.currentTime + 0.5);
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function toggleAudio() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+            showToast(soundEnabled ? '효과음이 켜졌습니다.' : '효과음이 꺼졌습니다.', soundEnabled ? '🔊' : '🔇');
+        }
+
+        // =========================================
+        // Roster & Storage Management
+        // =========================================
+        function initRoster() {
+            const saved = localStorage.getItem('class_roster_multi_v1');
+            if (saved) {
+                try {
+                    setStudentsFromNames(JSON.parse(saved));
+                } catch (e) {
+                    setStudentsFromNames(DEFAULT_ROSTER);
+                }
+            } else {
+                setStudentsFromNames(DEFAULT_ROSTER);
+            }
+            updateRosterUI();
+        }
+
+        function setStudentsFromNames(names) {
+            students = names.map((name, idx) => ({
+                id: idx + 1,
+                name: name.trim(),
+                isExcluded: false,
+                isPicked: false
+            })).filter(s => s.name.length > 0);
+            localStorage.setItem('class_roster_multi_v1', JSON.stringify(students.map(s => s.name)));
+        }
+
+        function getActiveCandidates(checkPicked = true) {
+            const excludePicked = document.getElementById('singleExcludePicked').checked;
+            return students.filter(s => !s.isExcluded && (!checkPicked || !excludePicked || !s.isPicked));
+        }
+
+        function updateRosterUI() {
+            const total = students.length;
+            const active = getActiveCandidates(false).length;
+            const picked = students.filter(s => s.isPicked).length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statActive').textContent = active;
+            document.getElementById('pickedCountText').textContent = picked;
+
+            renderInteractiveChips();
+            renderSingleHistory();
+            drawWheel();
+        }
+
+        function renderInteractiveChips() {
+            const container = document.getElementById('rosterInteractiveChips');
+            container.innerHTML = '';
+
+            if (students.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-500 py-1">등록된 학생이 없습니다.</span>`;
+                return;
+            }
+
+            students.forEach((student, idx) => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.onclick = () => {
+                    students[idx].isExcluded = !students[idx].isExcluded;
+                    updateRosterUI();
+                };
+
+                if (student.isExcluded) {
+                    chip.className = 'px-2 py-1 bg-red-950/60 text-red-300 border border-red-800/50 rounded-lg text-xs font-medium line-through opacity-60 hover:opacity-100 transition';
+                    chip.textContent = `❌ ${student.name}`;
+                } else if (student.isPicked) {
+                    chip.className = 'px-2 py-1 bg-amber-950/60 text-amber-300 border border-amber-700/50 rounded-lg text-xs font-medium hover:bg-amber-900/60 transition';
+                    chip.textContent = `⭐ ${student.name}`;
+                } else {
+                    chip.className = 'px-2 py-1 bg-indigo-900/40 text-indigo-200 border border-indigo-700/40 rounded-lg text-xs font-medium hover:bg-indigo-800/50 transition';
+                    chip.textContent = `✓ ${student.name}`;
+                }
+                container.appendChild(chip);
+            });
+        }
+
+        function generateFastNumbers() {
+            const count = parseInt(document.getElementById('quickNumCount').value) || 25;
+            const names = Array.from({ length: count }, (_, i) => `${i + 1}번`);
+            setStudentsFromNames(names);
+            document.getElementById('rosterTextArea').value = names.join('\n');
+            updateRosterUI();
+            showToast(`${count}번까지 자동 생성되었습니다.`, '⚡');
+        }
+
+        function saveRosterFromText() {
+            const text = document.getElementById('rosterTextArea').value;
+            const names = text.split(/[\n,]+/).map(s => s.trim()).filter(s => s.length > 0);
+
+            if (names.length === 0) {
+                showToast('최소 한 명 이상의 이름을 입력해주세요.', '⚠️');
+                return;
+            }
+
+            setStudentsFromNames(names);
+            updateRosterUI();
+            closeRosterModal();
+            showToast(`총 ${names.length}명의 명단이 적용되었습니다.`, '✅');
+        }
+
+        function resetPickedHistory() {
+            students.forEach(s => s.isPicked = false);
+            updateRosterUI();
+            showToast('뽑기 기록이 초기화되었습니다.', '🔄');
+        }
+
+        // =========================================
+        // Mode 1: Single / Multi Pick Logic
+        // =========================================
+        function runSinglePick() {
+            if (isRunningMode) return;
+
+            const candidates = getActiveCandidates(true);
+            if (candidates.length === 0) {
+                showToast('추첨 가능한 대상이 없습니다! 명단을 확인해 주세요.', '⚠️');
+                openRosterModal();
+                return;
+            }
+
+            const pickCount = parseInt(document.getElementById('singlePickCount').value) || 1;
+            const countToPick = Math.min(pickCount, candidates.length);
+
+            const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+            const winners = shuffled.slice(0, countToPick);
+
+            isRunningMode = true;
+            document.getElementById('singleDrawBtn').disabled = true;
+            document.getElementById('singleDrawBtn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            document.getElementById('singleIdleView').classList.add('hidden');
+            document.getElementById('singleTickerView').classList.remove('hidden');
+
+            const tickerText = document.getElementById('singleTickerText');
+
+            let duration = 2500;
+            let interval = 50;
+            let elapsed = 0;
+
+            const timer = setInterval(() => {
+                elapsed += interval;
+                const randomCandidate = candidates[Math.floor(Math.random() * candidates.length)];
+                tickerText.textContent = randomCandidate.name;
+                playTickSound();
+
+                if (elapsed > duration - 800) interval = 100;
+
+                if (elapsed >= duration) {
+                    clearInterval(timer);
+                    finalizeSinglePick(winners);
+                }
+            }, interval);
+        }
+
+        function finalizeSinglePick(winners) {
+            isRunningMode = false;
+            document.getElementById('singleDrawBtn').disabled = false;
+            document.getElementById('singleDrawBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+
+            winners.forEach(w => {
+                const target = students.find(s => s.id === w.id);
+                if (target) target.isPicked = true;
+            });
+
+            updateRosterUI();
+            playFanfareSound();
+            triggerConfetti();
+
+            document.getElementById('singleTickerText').textContent = winners.map(w => w.name).join(', ');
+            showWinnerModal('오늘의 발표자', winners.map(w => w.name));
+        }
+
+        function renderSingleHistory() {
+            const container = document.getElementById('singleHistoryContainer');
+            const picked = students.filter(s => s.isPicked);
+
+            if (picked.length === 0) {
+                container.innerHTML = `<span class="text-xs text-slate-500 m-auto">아직 당첨 기록이 없습니다.</span>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            picked.forEach((student, idx) => {
+                const badge = document.createElement('div');
+                badge.className = 'px-3 py-1 bg-gradient-to-r from-amber-500/20 to-purple-500/20 border border-amber-500/30 text-amber-200 rounded-lg text-xs font-semibold flex items-center gap-1 shadow-sm';
+                badge.innerHTML = `<span class="text-slate-400 text-[10px]">${idx + 1}.</span> <span>${student.name}</span>`;
+                container.appendChild(badge);
+            });
+        }
+
+        // =========================================
+        // Mode 2: Group Generator Logic
+        // =========================================
+        function generateGroups() {
+            if (isRunningMode) return;
+
+            const candidates = getActiveCandidates(false);
+            if (candidates.length === 0) {
+                showToast('참여 가능한 학생이 없습니다.', '⚠️');
+                return;
+            }
+
+            const numGroups = parseInt(document.getElementById('groupCountSelect').value) || 4;
+            const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+
+            const groups = Array.from({ length: numGroups }, () => []);
+            shuffled.forEach((student, idx) => {
+                groups[idx % numGroups].push(student.name);
+            });
+
+            playFanfareSound();
+            triggerConfetti();
+
+            const grid = document.getElementById('groupResultsGrid');
+            grid.innerHTML = '';
+
+            groups.forEach((group, idx) => {
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-2xl p-4 border border-indigo-500/30 shadow-lg flex flex-col gap-2';
+                card.innerHTML = `
+                    <div class="text-sm font-black text-indigo-300 pb-2 border-b border-white/10 flex justify-between items-center">
+                        <span>모둠 ${idx + 1}</span>
+                        <span class="text-xs text-slate-400 font-normal">${group.length}명</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        ${group.map(name => `<span class="px-2.5 py-1 bg-indigo-950/70 border border-indigo-700/40 rounded-lg text-xs font-semibold text-indigo-100">${name}</span>`).join('')}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // =========================================
+        // Mode 3: Pair Matcher Logic
+        // =========================================
+        function generatePairs() {
+            if (isRunningMode) return;
+
+            const candidates = getActiveCandidates(false);
+            if (candidates.length < 2) {
+                showToast('최소 2명 이상의 참여 학생이 필요합니다.', '⚠️');
+                return;
+            }
+
+            const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+            const pairs = [];
+
+            while (shuffled.length > 0) {
+                if (shuffled.length === 3) {
+                    pairs.push([shuffled.pop().name, shuffled.pop().name, shuffled.pop().name]);
+                } else {
+                    pairs.push([shuffled.pop().name, shuffled.pop().name]);
+                }
+            }
+
+            playFanfareSound();
+            triggerConfetti();
+
+            const grid = document.getElementById('pairResultsGrid');
+            grid.innerHTML = '';
+
+            pairs.forEach((pair, idx) => {
+                const card = document.createElement('div');
+                card.className = 'glass-card rounded-2xl p-3.5 border border-pink-500/30 text-center flex flex-col gap-1.5';
+                card.innerHTML = `
+                    <div class="text-xs font-bold text-pink-300">짝 ${idx + 1}</div>
+                    <div class="text-sm font-black text-white flex items-center justify-center gap-1">
+                        ${pair.map(n => `<span class="px-2 py-0.5 bg-pink-950/60 rounded-md border border-pink-800/40">${n}</span>`).join('<span class="text-pink-400 text-xs">&</span>')}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // =========================================
+        // Mode 4: Wheel Spinner Logic
+        // =========================================
+        let currentWheelAngle = 0;
+
+        function drawWheel() {
+            const canvas = document.getElementById('wheelCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const candidates = getActiveCandidates(true);
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (candidates.length === 0) {
+                ctx.fillStyle = '#64748b';
+                ctx.font = 'bold 18px Noto Sans KR';
+                ctx.textAlign = 'center';
+                ctx.fillText('참여 학생 없음', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 10;
+            const sliceAngle = (2 * Math.PI) / candidates.length;
+
+            const colors = ['#6366f1', '#a855f7', '#ec4899', '#f43f5e', '#10b981', '#06b6d4', '#f59e0b'];
+
+            candidates.forEach((candidate, idx) => {
+                const angle = currentWheelAngle + idx * sliceAngle;
+
+                // Draw sector
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + sliceAngle);
+                ctx.closePath();
+                ctx.fillStyle = colors[idx % colors.length];
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw Text
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + sliceAngle / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 15px Noto Sans KR';
+                ctx.fillText(candidate.name, radius - 20, 5);
+                ctx.restore();
+            });
+
+            // Draw center cap
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 25, 0, 2 * Math.PI);
+            ctx.fillStyle = '#0f172a';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function spinWheel() {
+            if (isRunningMode) return;
+
+            const candidates = getActiveCandidates(true);
+            if (candidates.length === 0) {
+                showToast('룰렛을 돌릴 수 있는 대상이 없습니다.', '⚠️');
+                return;
+            }
+
+            isRunningMode = true;
+            document.getElementById('wheelSpinBtn').disabled = true;
+            document.getElementById('wheelSpinBtn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            const spinRounds = 5 + Math.random() * 5;
+            const totalRotation = spinRounds * 2 * Math.PI;
+            const duration = 4500;
+            const start = performance.now();
+            const initialAngle = currentWheelAngle;
+
+            function animate(time) {
+                const elapsed = time - start;
+                const progress = Math.min(elapsed / duration, 1);
+                // Ease out cubic
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+
+                currentWheelAngle = initialAngle + totalRotation * easeOut;
+                drawWheel();
+                playTickSound(250);
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isRunningMode = false;
+                    document.getElementById('wheelSpinBtn').disabled = false;
+                    document.getElementById('wheelSpinBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+
+                    // Determine Winner under top pointer (270 deg or -PI/2)
+                    const sliceAngle = (2 * Math.PI) / candidates.length;
+                    const normalized = (3 * Math.PI / 2 - (currentWheelAngle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+                    const winnerIdx = Math.floor(normalized / sliceAngle) % candidates.length;
+                    const winner = candidates[winnerIdx];
+
+                    const target = students.find(s => s.id === winner.id);
+                    if (target) target.isPicked = true;
+
+                    updateRosterUI();
+                    playFanfareSound();
+                    triggerConfetti();
+
+                    showWinnerModal('룰렛 당첨자', [winner.name]);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // =========================================
+        // Mode 5: Time Bomb Logic
+        // =========================================
+        function startBombPicker() {
+            if (isRunningMode) return;
+
+            const candidates = getActiveCandidates(true);
+            if (candidates.length === 0) {
+                showToast('참여 대상 학생이 없습니다.', '⚠️');
+                return;
+            }
+
+            isRunningMode = true;
+            document.getElementById('bombStartBtn').disabled = true;
+            document.getElementById('bombStartBtn').classList.add('opacity-50', 'cursor-not-allowed');
+
+            const bombGraphic = document.getElementById('bombGraphic');
+            const nameDisplay = document.getElementById('bombNameDisplay');
+
+            bombGraphic.classList.add('animate-bomb');
+
+            let totalTicks = 35 + Math.floor(Math.random() * 20); // 35 ~ 55 steps
+            let currentTick = 0;
+            let currentDelay = 50;
+
+            function tickStep() {
+                currentTick++;
+                const randomCandidate = candidates[Math.floor(Math.random() * candidates.length)];
+                nameDisplay.textContent = randomCandidate.name;
+
+                playTickSound(400 + currentTick * 10);
+
+                if (currentTick < totalTicks) {
+                    // Accelerate speed near end
+                    currentDelay = Math.max(30, 200 - (currentTick * 3.5));
+                    setTimeout(tickStep, currentDelay);
+                } else {
+                    // Explosion & Winner Finalization
+                    bombGraphic.classList.remove('animate-bomb');
+                    playExplosionSound();
+                    triggerConfetti();
+
+                    const winner = randomCandidate;
+                    const target = students.find(s => s.id === winner.id);
+                    if (target) target.isPicked = true;
+
+                    updateRosterUI();
+
+                    isRunningMode = false;
+                    document.getElementById('bombStartBtn').disabled = false;
+                    document.getElementById('bombStartBtn').classList.remove('opacity-50', 'cursor-not-allowed');
+
+                    showWinnerModal('💥 폭탄 당첨자!', [winner.name]);
+                }
+            }
+
+            tickStep();
+        }
+
+        // =========================================
+        // UI Helpers (Modals & Toast)
+        // =========================================
+        function showWinnerModal(title, names) {
+            document.getElementById('winnerTitle').textContent = title;
+            const container = document.getElementById('winnerListContainer');
+            container.innerHTML = '';
+
+            names.forEach(name => {
+                const card = document.createElement('div');
+                card.className = 'py-3.5 px-6 bg-gradient-to-r from-amber-500/20 via-purple-500/30 to-pink-500/20 rounded-2xl border border-amber-400/40 text-3xl sm:text-4xl font-black text-amber-300 tracking-wider shadow-xl animate-bounce';
+                card.textContent = name;
+                container.appendChild(card);
+            });
+
+            const modal = document.getElementById('winnerModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('div').classList.remove('scale-90');
+            }, 10);
+        }
+
+        function closeWinnerModal() {
+            const modal = document.getElementById('winnerModal');
+            modal.querySelector('div').classList.add('scale-90');
+            modal.classList.add('opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function openRosterModal() {
+            document.getElementById('rosterTextArea').value = students.map(s => s.name).join('\n');
+            const modal = document.getElementById('rosterModal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+            }, 10);
+        }
+
+        function closeRosterModal() {
+            const modal = document.getElementById('rosterModal');
+            modal.classList.add('opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function triggerConfetti() {
+            try {
+                confetti({
+                    particleCount: 100,
+                    spread: 70,
+                    origin: { y: 0.6 }
+                });
+            } catch (e) {
+                console.log('Confetti effect failed');
+            }
+        }
+
+        function showToast(msg, icon = '🔔') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+
+            toast.classList.remove('translate-y-10', 'opacity-0', 'pointer-events-none');
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0', 'pointer-events-none');
+            }, 2500);
+        }
+
+        // Window Load Event
+        window.onload = function() {
+            initRoster();
+            document.getElementById('singleExcludePicked').addEventListener('change', updateRosterUI);
+        };
+    </script>
+</body>
+</html>
